@@ -9,7 +9,7 @@
 | Package | `@strutvane/import-export` (not published yet) |
 | Part of | [Strutvane](https://github.com/vishwajit-vm/strutvane), a TypeScript framework and package ecosystem for B2B apps, in the spirit of Laravel |
 | Roadmap | phase 3, planned for the 1.0 line ([delivery plan](https://github.com/vishwajit-vm/strutvane/blob/main/docs/21-delivery-plan.md)) |
-| Docs | https://vishwajit-vm.github.io/strutvane-docs/ |
+| Docs | https://strutvane-docs.vercel.app/ |
 | License | MIT |
 
 When it is ready it installs itself into a Strutvane app with `node strut install:import-export`.
