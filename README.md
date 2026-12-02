@@ -1,15 +1,94 @@
 # strutvane-import-export
 
-> **Status: planned, not built yet.** This repository reserves the name and will hold the package when it is built. Nothing here is usable today.
-
-**Import and export**: CSV and Excel import/export for any model.
+**Import and export** for Strutvane: CSV and Excel (XLSX) imports and exports for your models, with column mapping, dry runs, per-row reports, resumable jobs, upserts, and the caller's permissions applied to rows, fields and references.
 
 | | |
 |---|---|
-| Package | `@strutvane/import-export` (not published yet) |
+| Package | `@strutvane/import-export` |
+| Status | **0.1.0**: the library (service, engines, CSV/XLSX readers and writers). The `install:import-export` installer and the `import`/`export` console commands are not built yet. |
+| Needs | `@strutvane/framework` `^0.2.0-next.6` (peer) |
 | Part of | [Strutvane](https://github.com/vishwajit-vm/strutvane), a TypeScript framework and package ecosystem for B2B apps, in the spirit of Laravel |
-| Roadmap | phase 3, planned for the 1.0 line ([delivery plan](https://github.com/vishwajit-vm/strutvane/blob/main/docs/21-delivery-plan.md)) |
 | Docs | https://strutvane-docs.vercel.app/ |
 | License | MIT |
 
-When it is ready it installs itself into a Strutvane app with `node strut install:import-export`.
+## Install
+
+```bash
+npm install @strutvane/import-export
+```
+
+It has no runtime dependencies besides the framework. XLSX is read and written by the package's own code on `node:zlib`, so there is no ExcelJS or SheetJS in your tree.
+
+## Set up
+
+1. **Register the models** that may be imported or exported:
+
+   ```ts
+   // config/import-export.ts
+   import { defineImportExport, importable } from '@strutvane/import-export'
+   import { Contact } from '../app/models/contact.ts'
+
+   export default defineImportExport({
+     models: {
+       contacts: importable(Contact, { uniqueBy: ['email'], exportColumns: ['name', 'email'] }),
+     },
+   })
+   ```
+
+   Other options: `disk`, `importDirectory` (default `imports`), `exportDirectory` (default `exports`), `chunkSize` (rows per transaction, default 500), `maxReportedErrors`, `maxDryRunsPerHour` (default 30 per actor) and `limits` (see below). Per model: `allowHidden`, `rules`, `resourceType`, `referenceTypes` and `limits`.
+
+2. **Create the job tables.** Until the installer exists, write a migration from `migrationSource({ tenancy })` (it adds `t.tenant()` when your app uses tenancy) into `database/migrations/`, then run `node strut migrate`.
+
+3. **Create the service** with the app's storage manager:
+
+   ```ts
+   import { createImportExport } from '@strutvane/import-export'
+
+   const service = createImportExport({ config, storage, logger })
+   ```
+
+## Use
+
+Every call takes the caller's access and, in a tenancy app, the tenant:
+
+```ts
+import { accessFromPermissions } from '@strutvane/import-export'
+
+const access = await accessFromPermissions(permissions, actor, 'contact')
+
+// Import: upload, look at the headings, try it, then run it.
+const job = await service.upload('contacts', { name: file.clientName, body: file.stream() }, { access })
+const inspection = await service.inspect(job.id, { access }) // headings, suggested mapping, sample rows
+const report = await service.dryRun(job.id, { access, upsertBy: ['email'] }) // writes, then rolls back
+const result = await service.start(job.id, { access, upsertBy: ['email'], onError: 'skip' })
+
+// Export: write the file to storage, then stream it to the user.
+const exported = await service.export({ model: 'contacts', format: 'xlsx', access })
+const { fileName, contentType, body } = await service.download(exported.id, { access })
+```
+
+Also: `resume(jobId)` continues an interrupted import, `job(jobId)` and `failures(jobId)` report on it, and `saveMapping` / `mappings` keep named column mappings. Scripts and seeders can use `systemAccess()` instead of an actor's access.
+
+## Safety
+
+- **Permissions.** `accessFromPermissions` reads `<resource>.view`, `.export`, `.create` and `.update` from the app's PermissionProvider (`@strutvane/auth`). Export is its own permission. Row filters are applied on every export page and re-checked after every import write. Columns are narrowed to the fields the actor may read (and write, when the provider exposes writable fields). References to other tables are checked against the referenced resource's `view` rules: a missing id and one the actor can't see give the same `invalid_reference`.
+- **Columns.** Imports write fillable columns only, never system, tenant, hidden or secret columns (`allowHidden` opts one in). Exports never include hidden, secret or tenant columns.
+- **Files.** Upload size, row, column, cell and ZIP limits (`DEFAULT_LIMITS`: 20 MB, 100,000 rows, 200 columns, plus zip-bomb guards) are checked while streaming. The XML reader has no DTD support, so no XXE or entity expansion.
+- **Formula injection.** Exported text cells that a spreadsheet would run as a formula are prefixed with `'`; imports undo exactly that prefix.
+- **Dry runs** are capped per actor per hour, because a dry run can answer questions about data the actor can't see.
+- **Audit.** Every export emits one audit event (model, format, columns, filter names, row count, outcome); by default it goes to the framework logger.
+
+Errors are `ImportExportError` with a stable lowercase `code` and catalog messages (RFC-0003).
+
+## Limits today
+
+- No installer and no console commands yet: wire the service and migration yourself (above).
+- The dry-run cap is kept in process memory, so several app processes count separately.
+- No ZIP64: XLSX files are limited to 4 GiB.
+
+## Develop
+
+```bash
+npm ci
+npm run ci   # Biome → tsc → Vitest with coverage → tsdown
+```
