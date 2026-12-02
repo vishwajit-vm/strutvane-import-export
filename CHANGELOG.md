@@ -1,0 +1,37 @@
+# @strutvane/import-export
+
+## 0.1.0
+
+### Minor Changes
+
+- b401f8c: Exports follow their own permission and the caller's field rules; reference checks follow the
+  referenced resource's view rules.
+  
+  - `accessFromPermissions` decides `can.export` from `<resource>.export` (and some visible rows),
+    not from `view`; a provider without an `export` rule denies it. The `export` row filter applies
+    together with `view`.
+  - Field rules: readable fields come from `PermissionProvider.filterableFields`, writable ones from
+    an optional `writableFields` on the provider (`FieldPermissions`). Export columns, export `where`
+    keys and upsert keys must be readable; import mapping targets must be writable when write rules
+    exist. Anything else gets the same answer as a column that does not exist (`unknown_column`,
+    `invalid_upsert_key`). Default export columns leave unreadable fields out. New helpers
+    `columnsFor`, `mayRead`; `actorAccess` takes field rules as a fourth argument; `exportColumns`
+    takes the access as a third argument.
+  - Reference checks on import use the referenced resource's `view` filter
+    (`AccessFilters.referenceView`, `ImportableOptions.referenceTypes`), so an id the caller can't
+    see answers exactly like a missing one, in dry runs and real runs.
+  - Dry runs are capped per actor (`maxDryRunsPerHour`, default 30; new code `too_many_dry_runs`,
+    429). System access is not capped.
+  - Every export emits an audit event (the framework's `AuditEvent` plus columns, filter names,
+    format, rows and outcome, refused exports included): `onAudit` on the service or engine, or the
+    framework logger by default (`auditToLogger`).
+  - The formula guard also catches leading whitespace (spaces, no-break and zero-width spaces)
+    before `=` `+` `-` `@`, and full-width triggers.
+  - New root entry `src/index.ts`. The `./commands` and `./installer` entries are left out of the
+    build until those modules exist.
+- First release: CSV and Excel (XLSX) import and export for Strutvane models. `defineImportExport` / `importable` register models; `createImportExport` gives the service (upload, inspect, dry run, start, resume, saved mappings, export, download). Imports map columns automatically or explicitly, validate and coerce every row with per-row reports, run in chunked transactions (`skip`) or one transaction (`rollback`), resume after an interruption, and upsert by key. Exports page by key with bounded memory and formula-safe cells. CSV, XLSX, XML and ZIP are read and written by the package's own streaming code with size, row, column and zip-bomb limits, and no runtime dependencies besides the framework. The caller's permissions apply to rows, fields and references; tenant, hidden and secret columns are never imported or exported. The `install:import-export` installer and console commands are not included yet; see the README.
+
+### Patch Changes
+
+- Row writes the ORM refuses with its typed constraint errors (`UniqueViolationError`, `ReferenceViolationError`, `ValueViolationError`, new in framework 0.2.0-next.6) become row issues (`unique`, `invalid_reference`, `invalid`) on the import's own column, instead of aborting the import.
+- Plain 0.x release (no `-next` tag). `@strutvane/framework` is a peer at `^0.2.0-next.6`, the version npm serves as `latest`, and the package is built and tested against it.
