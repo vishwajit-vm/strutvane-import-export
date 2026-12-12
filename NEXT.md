@@ -21,6 +21,18 @@
 - Left: branch coverage is still only ~1 point above 85 %; the lead sets up the npm trusted
   publisher and `RELEASE_ENABLED`, then merges PR #2 (the version is already 0.1.0, so the release
   run stages 0.1.0, not 0.0.0).
+- The remote branch had a 2026-12-06 commit (4a6f54f, framework 0.3.1) this worktree lacked: merged
+  it in (no force-push), keeping the 0.4 ranges; its lockfile version fix was already in ours.
+
+## 2026-12-06: framework 0.3 (plan item 0.4-6, decision #141)
+
+- `@strutvane/framework` dev `0.3.1` (npm `latest`), peer and `strutvane.compat` `^0.3.0` (README too).
+  No source change was needed; the typecheck and tests pass against 0.3.1 (the typed constraint errors
+  from next.6 are unchanged). The lockfile's own version (still `0.0.0`) is now `0.1.0`. Version stays
+  `0.1.0`.
+- `npm ci` then `npm run ci` 3x in a row, all exit 0: 8 files, 221 tests, coverage 94.73-94.78 /
+  86.26-86.33 / 96.26 / 96.7.
+- Still not merged: the lead merges once the npm trusted publisher and `RELEASE_ENABLED` are set up.
 
 ## 2026-12-02: release preparation for `0.1.0` (plain 0.x)
 
