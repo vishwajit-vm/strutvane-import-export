@@ -13,6 +13,10 @@
   import-export`: `.npmrc` (unscoped min-release-age excludes, `prefer-online`) and
   `.github/workflows/ci.yml` (the `integration` job; this repo has no `test:integration`, so it
   passes without running anything).
+- Then `release.yml` and `.github/scripts/publish-if-new.mjs` re-synced from tooling `main` b6aff20
+  (tooling#10: never stage a 0.0.0 placeholder or a main with pending changesets; e58726f). The
+  new script's own functions give this repo: version 0.1.0, no pending changesets, tag `latest`, so
+  the release run still stages 0.1.0. No Docker-backed tests in this repo.
 - Version: **0.1.0** in package.json, with its CHANGELOG entry; no pending changeset.
 - **Gate 2026-12-12** (Windows, Node 24, npm 11.19): `npm ci` then `npm run ci`, 3 runs in a row,
   all exit 0: 8 files, 221 passed each; coverage (stmts/branches/funcs/lines) 94.67/86.19/96.26/96.64,
