@@ -6,7 +6,7 @@
 |---|---|
 | Package | `@strutvane/import-export` |
 | Status | **0.1.0**: the library (service, engines, CSV/XLSX readers and writers). The `install:import-export` installer and the `import`/`export` console commands are not built yet. |
-| Needs | `@strutvane/framework` `^0.2.0-next.6` (peer) |
+| Needs | `@strutvane/framework` `^0.4.0` (peer) |
 | Part of | [Strutvane](https://github.com/vishwajit-vm/strutvane), a TypeScript framework and package ecosystem for B2B apps, in the spirit of Laravel |
 | Docs | https://strutvane-docs.vercel.app/ |
 | License | MIT |

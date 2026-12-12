@@ -4,8 +4,9 @@
  * these numbers, never by the size of the input.
  *
  * Why these defaults: 20 MiB and 100,000 rows cover the spreadsheets people actually export from
- * other tools, while a single import can still finish synchronously in chunks (queues come in
- * framework 0.3). Raise them per model or in `config/import-export.ts`, never by removing them.
+ * other tools, while a single import can still finish synchronously in chunks (this package does
+ * not hand imports to the framework queue yet). Raise them per model or in
+ * `config/import-export.ts`, never by removing them.
  *
  * @module
  */

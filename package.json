@@ -45,7 +45,7 @@
     "provenance": true
   },
   "strutvane": {
-    "compat": "^0.2.0-next.6"
+    "compat": "^0.4.0"
   },
   "scripts": {
     "lint": "biome check .",
@@ -61,12 +61,12 @@
     "test:perf": "vitest run --config vitest.perf.config.ts"
   },
   "peerDependencies": {
-    "@strutvane/framework": "^0.2.0-next.6"
+    "@strutvane/framework": "^0.4.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
     "@changesets/cli": "3.0.3",
-    "@strutvane/framework": "0.2.0-next.6",
+    "@strutvane/framework": "0.4.2",
     "@types/node": "24.19.2",
     "@vitest/coverage-v8": "5.1.0",
     "fast-check": "4.10.2",

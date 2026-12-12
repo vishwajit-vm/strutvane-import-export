@@ -34,4 +34,4 @@
 ### Patch Changes
 
 - Row writes the ORM refuses with its typed constraint errors (`UniqueViolationError`, `ReferenceViolationError`, `ValueViolationError`, new in framework 0.2.0-next.6) become row issues (`unique`, `invalid_reference`, `invalid`) on the import's own column, instead of aborting the import.
-- Plain 0.x release (no `-next` tag). `@strutvane/framework` is a peer at `^0.2.0-next.6`, the version npm serves as `latest`, and the package is built and tested against it.
+- Plain 0.x release (no `-next` tag). `@strutvane/framework` is a peer at `^0.4.0` (the 0.4 release line; `strutvane.compat` is `^0.4.0` too, which the 0.4 CLI requires), and the package is built and tested against framework 0.4.2.

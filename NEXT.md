@@ -1,5 +1,27 @@
 # NEXT: import-export v2 (`v2/import-export`)
 
+## 2026-12-12: framework 0.4 support for the 0.1.0 release (`release/0.1.0`, PR #2)
+
+- `@strutvane/framework`: peer and `strutvane.compat` `^0.4.0` (the 0.4 CLI refuses add-ons whose
+  `compat` doesn't accept 0.4), dev dependency exactly `0.4.2` (npm `latest`). Lockfile
+  regenerated with `npm install`.
+- No code change was needed: every subpath used (`.`, `/contracts`, `/core`, `/database`,
+  `/schema`) still exists and `tsc` and the tests passed unchanged on 0.4.2. Only docs moved:
+  README "Needs" row, the 0.1.0 CHANGELOG bullet (peer `^0.4.0`, tested on 0.4.2), and a stale
+  "queues come in framework 0.3" comment in `src/limits.ts`.
+- Synced files refreshed from strutvane-tooling `origin/main` (5c2946e) with `sync.mjs --repo
+  import-export`: `.npmrc` (unscoped min-release-age excludes, `prefer-online`) and
+  `.github/workflows/ci.yml` (the `integration` job; this repo has no `test:integration`, so it
+  passes without running anything).
+- Version: **0.1.0** in package.json, with its CHANGELOG entry; no pending changeset.
+- **Gate 2026-12-12** (Windows, Node 24, npm 11.19): `npm ci` then `npm run ci`, 3 runs in a row,
+  all exit 0: 8 files, 221 passed each; coverage (stmts/branches/funcs/lines) 94.67/86.19/96.26/96.64,
+  94.62/86.12/96.26/96.64, 94.67/86.19/96.26/96.7. `check-code-rules`, `check-deps`,
+  `check-package` OK. publint/attw left to CI.
+- Left: branch coverage is still only ~1 point above 85 %; the lead sets up the npm trusted
+  publisher and `RELEASE_ENABLED`, then merges PR #2 (the version is already 0.1.0, so the release
+  run stages 0.1.0, not 0.0.0).
+
 ## 2026-12-02: release preparation for `0.1.0` (plain 0.x)
 
 - Merged `origin/main` (copyright holder, TRADEMARKS.md, docs link). Changesets pre mode exited; the
