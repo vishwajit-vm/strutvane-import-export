@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Package | `@strutvane/import-export` |
-| Status | **0.1.0**: the library (service, engines, CSV/XLSX readers and writers). The `install:import-export` installer and the `import`/`export` console commands are not built yet. |
-| Needs | `@strutvane/framework` `^0.4.0` (peer) |
+| Status | **0.1.0**: the library (service, engines, CSV/XLSX readers and writers). The installer (`node strut add import-export` only installs the package for now) and the `import`/`export` console commands are not built yet. |
+| Needs | `@strutvane/framework` 0.4 or 0.5 (peer) |
 | Part of | [Strutvane](https://github.com/vishwajit-vm/strutvane), a TypeScript framework and package ecosystem for B2B apps, in the spirit of Laravel |
 | Docs | https://strutvane-docs.vercel.app/ |
 | License | MIT |
@@ -14,10 +14,10 @@
 ## Install
 
 ```bash
-npm install @strutvane/import-export
+node strut add import-export     # or: npm install @strutvane/import-export
 ```
 
-It has no runtime dependencies besides the framework. XLSX is read and written by the package's own code on `node:zlib`, so there is no ExcelJS or SheetJS in your tree.
+The package has no installer yet, so this only installs it; wire it up as in [Set up](#set-up). It has no runtime dependencies besides the framework. XLSX is read and written by the package's own code on `node:zlib`, so there is no ExcelJS or SheetJS in your tree.
 
 ## Set up
 

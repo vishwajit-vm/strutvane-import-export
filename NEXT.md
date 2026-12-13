@@ -1,5 +1,21 @@
 # NEXT: import-export v2 (`v2/import-export`)
 
+## 2026-12-13: framework 0.4 or 0.5 (`release/0.1.0`, PR #2)
+
+- Framework 0.5.0 is on npm `latest`, so the package now accepts both lines: peer and
+  `strutvane.compat` `^0.4.0 || ^0.5.0`, dev `@strutvane/framework` `0.5.0` (tests run on the newest
+  line). CHANGELOG 0.1.0 and README ("Needs": framework 0.4 or 0.5) say so. Version stays `0.1.0`,
+  no changeset.
+- No source or test change was needed: 0.5.0's changes (admin screens, many-to-many manifest, query
+  aggregates, the CSRF Origin check on API writes, `install:<name>`) don't change the query builder,
+  model and permission APIs the package uses.
+- README: install leads with `node strut add import-export` (it only installs the package, because
+  the installer is still not built; the Status row says so).
+- Lockfile resolves only from the npm registry; `npm audit --omit=dev --audit-level=high`: 0.
+- `npm ci` then `npm run ci` 3x in a row, all exit 0: 8 files, 221 tests, coverage 94.67 /
+  86.12–86.26 / 96.26 / 96.7 (the branch figure moves slightly with timing-dependent paths).
+- Still not merged: the lead merges once the npm trusted publisher and `RELEASE_ENABLED` are set up.
+
 ## 2026-12-12: framework 0.4 support for the 0.1.0 release (`release/0.1.0`, PR #2)
 
 - `@strutvane/framework`: peer and `strutvane.compat` `^0.4.0` (the 0.4 CLI refuses add-ons whose
