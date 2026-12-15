@@ -1,3 +1,9 @@
+## `fix/test-cleanup` (2026-12-15): test runs leave nothing behind (PR open, not merged)
+
+- Done: `test/support/run-hygiene.ts` is the first `globalSetup`: per-run temp root (`sv-ie-run-*`), removed at teardown, the run fails if a test leaked into it, killed runs' roots swept next time. Unit tests in `test/run-hygiene.test.ts`. Test-only, no changeset.
+- Proof: `npm run ci` 228 passed; leftover `sv-ie-*` temp folders 0 before / 0 after.
+- Next: merge after the coordinator's 3x gate. The same file is copied into the other repos (only `PREFIX` differs); a tooling-synced copy would be the long-term home.
+
 # NEXT: import-export v2 (`v2/import-export`)
 
 ## 2026-12-13: framework 0.4 or 0.5 (`release/0.1.0`, PR #2)
