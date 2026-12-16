@@ -64,15 +64,15 @@
     "@strutvane/framework": "^0.4.0 || ^0.5.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
-    "@changesets/cli": "3.0.3",
-    "@strutvane/framework": "0.5.0",
+    "@biomejs/biome": "2.6.11",
+    "@changesets/cli": "3.2.0",
+    "@strutvane/framework": "0.5.2",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.1.0",
-    "fast-check": "4.10.2",
-    "tsdown": "0.23.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "fast-check": "4.11.0",
+    "tsdown": "0.23.10",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   },
   "devEngines": {
     "packageManager": {
