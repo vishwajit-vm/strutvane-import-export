@@ -1,5 +1,9 @@
 # strutvane-import-export
 
+[![npm](https://img.shields.io/npm/v/@strutvane/import-export)](https://www.npmjs.com/package/@strutvane/import-export)
+
+**npm:** [`@strutvane/import-export`](https://www.npmjs.com/package/@strutvane/import-export) · **Changelog:** [CHANGELOG.md](CHANGELOG.md) · **Docs:** [strutvane-docs.vercel.app](https://strutvane-docs.vercel.app/)
+
 **Import and export** for Strutvane: CSV and Excel (XLSX) imports and exports for your models, with column mapping, dry runs, per-row reports, resumable jobs, upserts, and the caller's permissions applied to rows, fields and references.
 
 | | |
