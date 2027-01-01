@@ -40,6 +40,8 @@ const TITLES: Readonly<Record<ImportExportErrorCode, string>> = {
   file_changed: 'File changed',
   import_export_forbidden: 'Not allowed',
   too_many_dry_runs: 'Too many dry runs',
+  policy_required: 'Policy not applied',
+  invalid_policy: 'Invalid policy',
 }
 
 const DETAILS: Readonly<Record<ImportExportErrorCode, string>> = {
@@ -67,6 +69,9 @@ const DETAILS: Readonly<Record<ImportExportErrorCode, string>> = {
   file_changed: 'The uploaded file changed after the import started, so it cannot be resumed.',
   import_export_forbidden: 'You may not do this.',
   too_many_dry_runs: 'You can start at most {max} dry runs an hour. Try again later.',
+  policy_required:
+    'The policy of {model} was not applied to this import or export. Use the import/export service, or pass the access through withModelPolicy() first.',
+  invalid_policy: 'The policy of {model} is invalid: {reason}.',
 }
 
 /**

@@ -14,6 +14,14 @@
  *   filter, inside the same transaction). Rows outside the filter are "not found", never
  *   "forbidden" (no enumeration).
  *
+ * **The model's policy narrows every actor's access.** The grants above say what the actor may do
+ * with imports and exports at all; a role grant carries no row rule on a table without a tenant
+ * column. So before any row is read or written, the model's own class policy (`viewAny`,
+ * `viewScope`, `view` per row, `create`, `update`, `readableFields`) is applied on top
+ * (`withModelPolicy` in `policy.ts`; the service does it for every call, and the engines refuse an
+ * actor's access without it). The policy only ever narrows a grant, and a model without a policy
+ * gives an actor nothing.
+ *
  * **Exporting is its own permission** (`<resource>.export`), not `view`: seeing records one page at
  * a time on a screen is a different right from taking the whole table away in a file. A provider
  * without an `export` rule denies it (deny by default).
@@ -30,6 +38,7 @@
 import type { Actor, PermissionProvider, QueryFilter } from '@strutvane/framework/contracts'
 import { ImportExportError } from './errors.ts'
 import type { ModelColumns } from './model/columns.ts'
+import type { PolicyChecks } from './policy.ts'
 
 /** Row filters per action (portable `QueryFilter`s, compiled by the ORM's `wherePolicy`). */
 export interface AccessFilters {
@@ -67,6 +76,12 @@ export type Access =
       readonly can: { readonly import: boolean; readonly update: boolean; readonly export: boolean }
       readonly filters: AccessFilters
       readonly fields: FieldRules
+      /**
+       * The model's policy decisions per row, set by `withModelPolicy()` (which also folds the
+       * policy's row scope and readable fields into `filters` and `fields`). Absent until then,
+       * and the engines refuse an access without it.
+       */
+      readonly policy?: PolicyChecks
     }
 
 /**
@@ -81,6 +96,7 @@ export function systemAccess(actorId?: string): Access {
 
 /**
  * A signed-in user with explicit rights, filters and field rules (when the app decides them itself).
+ * The model's policy still applies on top (see the module notes).
  *
  * @example
  * actorAccess(actor, { import: true, update: false, export: true }, { view: ownRows }, { read: new Set(['name']) })
@@ -109,6 +125,7 @@ export interface FieldPermissions {
  * Build an actor's access from the app's PermissionProvider (`@strutvane/auth`), for the
  * permissions `<resourceType>.view`, `.export`, `.create` and `.update`, the readable (and, when
  * the provider has them, writable) fields, and the `view` filter of referenced resource types.
+ * The model's policy is applied on top by the service (see the module notes).
  *
  * @example
  * const access = await accessFromPermissions(permissions, actor, 'contact')

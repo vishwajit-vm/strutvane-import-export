@@ -29,6 +29,9 @@
  * taken, does this referenced id exist. So, for an actor:
  * - mapping targets are limited to the fields it may write (when write rules exist), and upsert
  *   keys to fields it may read; others get the answer a missing column gets;
+ * - the model's policy applies on top of the grants (`policy.ts`): `create(user)` for each created
+ *   row, `update(user, row)` for each updated one, and its `viewScope` narrows the upsert lookup
+ *   (a row the actor can't see is never matched); an actor's access without it is refused;
  * - a referenced id is checked through the referenced resource's `view` filter, so an id that
  *   exists but is not visible to the actor is `invalid_reference`, exactly like one that does not
  *   exist, in a dry run and a real run alike.
@@ -53,6 +56,7 @@ import type { CsvDelimiter } from '../csv/parse.ts'
 import { ImportExportError } from '../errors.ts'
 import { defaultMessages } from '../messages.ts'
 import { runtimeModel } from '../model/columns.ts'
+import { requirePolicy } from '../policy.ts'
 import {
   type ByteSource,
   detectFormat,
@@ -262,6 +266,7 @@ function matchKey(
  * const result = await runImport({ model: config.model('contacts'), source, access: systemAccess(), mode: 'dry-run' })
  */
 export async function runImport(options: ImportOptions): Promise<ImportResult> {
+  requirePolicy(options.access, options.model.model)
   assertAllowed(options.access, 'import')
   const work = (): Promise<ImportResult> => importInScope(options)
   return options.tenantId === undefined ? work() : runWithTenant(options.tenantId, work)
@@ -286,6 +291,8 @@ async function importInScope(options: ImportOptions): Promise<ImportResult> {
   const actor = accessActor(access)
   const filters = access.kind === 'actor' ? access.filters : {}
   const mayUpdate = access.kind === 'system' || access.can.update
+  const policy = access.kind === 'actor' ? access.policy : undefined
+  const FORBIDDEN: IssueInput[] = [{ path: [], code: 'forbidden' }]
 
   const upsertBy =
     options.createOnly === true ? [] : [...(options.upsertBy ?? definition.options.uniqueBy ?? [])]
@@ -348,9 +355,19 @@ async function importInScope(options: ImportOptions): Promise<ImportResult> {
           references.set(target.table, model)
         }
         const filter = await referenceFilter(target.table)
-        let query = model.query().where(target.column as never, value as never)
+        // A referenced model registered here is queried through its own class (its scopes apply)
+        // and its policy's `view` must allow the row, as the CRUD API checks a foreign key.
+        const registered =
+          policy === undefined ? undefined : definition.referenceModel(target.table)
+        const source = registered === undefined ? model : runtimeModel(registered)
+        let query = source.query().where(target.column as never, value as never)
         if (filter !== undefined && actor !== null) query = query.wherePolicy(filter, { actor })
-        exists = filter?.op === 'false' ? false : await query.exists()
+        if (filter?.op === 'false') exists = false
+        else if (registered === undefined || policy === undefined) exists = await query.exists()
+        else {
+          const row = await query.first()
+          exists = row !== undefined && (await policy.relatedView(registered, row))
+        }
         if (knownReferences.size < MAX_CACHED_REFERENCES) knownReferences.set(cacheKey, exists)
       }
       if (!exists) issues.push({ path: [name], code: 'invalid_reference' })
@@ -402,10 +419,21 @@ async function importInScope(options: ImportOptions): Promise<ImportResult> {
           if (actor !== null && filters.update !== undefined)
             query = query.wherePolicy(filters.update, { actor })
           existing = mayUpdate ? await query.first() : undefined
+          // A row the policy's `view` refuses is "not found", as for the CRUD API's update (which
+          // must see the record first), even when `viewScope` is missing or looser than `view`.
+          if (existing !== undefined && policy !== undefined && !(await policy.view(existing)))
+            existing = undefined
         }
         const lookupOnly = upsertBy.filter((column) => !columns.importable.has(column))
         if (existing === undefined && lookupOnly.length > 0)
           return lookupOnly.map((column) => ({ path: [column], code: 'not_found' }))
+        // The model's policy decides the write before anything else is looked up: an actor it
+        // refuses learns nothing from reference checks (which ids exist) either.
+        // `create(user)` as the CRUD API's store; `update(user, row)` on the row as it is.
+        if (policy !== undefined) {
+          const allowed = existing === undefined ? policy.create : await policy.update(existing)
+          if (!allowed) return FORBIDDEN
+        }
         const writeValues = Object.fromEntries(
           Object.entries(values).filter(([column]) => columns.importable.has(column)),
         )
@@ -418,11 +446,13 @@ async function importInScope(options: ImportOptions): Promise<ImportResult> {
           created.fill(writeValues)
           await created.save()
           await checkWritten(created, filters.create)
+          await checkReachable(created, false)
           return 'created'
         }
         existing.fill(writeValues)
         await existing.save()
         await checkWritten(existing, filters.update)
+        await checkReachable(existing, true)
         return 'updated'
       })
     } catch (error) {
@@ -444,6 +474,28 @@ async function importInScope(options: ImportOptions): Promise<ImportResult> {
       .wherePolicy(filter, { actor })
       .exists()
     if (!visible) throw new PolicyViolation()
+  }
+
+  /**
+   * After a write, inside its transaction: read the stored row again and require the policy's
+   * `view` (and `update`, for an update) on it, as the CRUD API's `assertStillReachable`. A write
+   * that moved the row out of the actor's reach (another branch, another owner) is rolled back.
+   */
+  const checkReachable = async (
+    instance: InstanceType<typeof Model>,
+    updated: boolean,
+  ): Promise<void> => {
+    if (policy === undefined) return
+    const id = Reflect.get(instance, columns.primaryKey)
+    const fresh = await Model.query()
+      .where(columns.primaryKey as never, id as never)
+      .first()
+    if (
+      fresh === undefined ||
+      !(await policy.view(fresh)) ||
+      (updated && !(await policy.update(fresh)))
+    )
+      throw new PolicyViolation()
   }
 
   const processChunk = async (

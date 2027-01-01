@@ -29,7 +29,10 @@ export const MIGRATION_PATH: string = `database/migrations/${MIGRATION_FILE_NAME
  */
 export const CONFIG_SOURCE: string = `// Import and export (@strutvane/import-export): the models people may import into and export.
 // Nothing is importable until you list it here. Pass this config to createImportExport() with the
-// app's storage manager and logger (README: "Set up"); permissions come from your policies.
+// app's storage manager and logger (README: "Set up"). A user needs both the permission
+// (<resource>.export, .create, .update from config/auth.ts) and the model's policy
+// (app/policies/<model>.policy.ts: viewAny, viewScope, view, create, update), which picks the rows.
+// A model without a policy can't be imported or exported by users (scripts use systemAccess()).
 import { defineImportExport } from '@strutvane/import-export'
 // import { importable } from '@strutvane/import-export'
 // import { Contact } from '../app/models/contact.ts'

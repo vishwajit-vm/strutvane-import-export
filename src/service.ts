@@ -19,6 +19,9 @@
  * - **Dry runs are capped per actor** (`maxDryRunsPerHour`, default 30): each one can answer
  *   "is this value taken / does this id exist" for many rows, so an actor can't repeat them
  *   without limit. System access (the CLI) is not capped.
+ * - **The model's policy applies to every actor**: each upload, dry run, run and export applies the
+ *   model's class policy on top of the caller's grants (`withModelPolicy`, `policy.ts`), from the
+ *   `policies` option or the running app's `PolicyRegistry`. Without either, an actor is refused.
  * - **Every export is audited**: `onAudit`, or the framework logger when the app gives none.
  * - **Columns follow the caller's field rules** (`columnsFor`): the mapping screen, saved mappings
  *   and exports only ever offer or accept fields the actor may write or read.
@@ -45,6 +48,7 @@ import {
   type SavedMapping,
   type StoredImportOptions,
 } from './jobs.ts'
+import { type ModelPolicies, withModelPolicy } from './policy.ts'
 import {
   type ByteSource,
   detectFormat,
@@ -108,6 +112,12 @@ export interface ImportExportServiceOptions {
   readonly onAudit?: AuditHook
   /** Clock for the dry-run cap, in epoch milliseconds (tests). Default: `Date.now`. */
   readonly now?: () => number
+  /**
+   * Where each model's class policy comes from (see `policy.ts`). Default: the running app's
+   * `PolicyRegistry` (`app/policies/<model>.policy.ts` and registered policies). Without either,
+   * every call with an actor's access is refused (`policy_required`).
+   */
+  readonly policies?: ModelPolicies
 }
 
 /** The service. */
@@ -209,6 +219,9 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
   const onAudit =
     options.onAudit ?? (options.logger === undefined ? undefined : auditToLogger(options.logger))
   const now = options.now ?? Date.now
+  /** The caller's access with the model's policy applied (system access is returned as it is). */
+  const withPolicy = (access: Access, model: string): Promise<Access> =>
+    withModelPolicy(access, config.model(model).model, options.policies)
   /** Start times of recent dry runs, per tenant and actor (a sliding one-hour window). */
   const dryRuns = new Map<string, number[]>()
   const HOUR = 60 * 60 * 1000
@@ -261,10 +274,15 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
     }
   }
 
-  const importWith = (job: ImportJob, stored: StoredImportOptions, context: CallContext) => ({
+  const importWith = (
+    job: ImportJob,
+    stored: StoredImportOptions,
+    context: CallContext,
+    access: Access,
+  ) => ({
     model: config.model(job.model),
     source: storedSource(diskFor(context.tenantId), job.fileKey),
-    access: context.access,
+    access,
     format: job.format,
     chunkSize: config.chunkSize,
     maxReportedErrors: config.maxReportedErrors,
@@ -286,6 +304,8 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
   ): Promise<ImportResult> => {
     assertAllowed(run.access, 'import')
     const found = await findJob(jobId, run)
+    const access = await withPolicy(run.access, found.model)
+    assertAllowed(access, 'import')
     if (found.dryRun)
       throw new ImportExportError('job_not_resumable', { params: { reason: 'it was a dry run' } })
     const stored = fresh ? await resolveOptions(found, run as RunOptions) : found.options
@@ -303,7 +323,7 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
       if (fresh) await scoped(run, () => jobs.updateImport(job.id, { options: stored }))
       const resuming = job.nextRow > 0
       const result = await runImport({
-        ...importWith(job, stored, run),
+        ...importWith(job, stored, run, access),
         mode: 'commit',
         ...(resuming
           ? {
@@ -353,6 +373,8 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
     async upload(model, file, context) {
       assertAllowed(context.access, 'import')
       const definition = config.model(model)
+      // Refuse before storing anything when the model's policy allows the actor no import.
+      assertAllowed(await withPolicy(context.access, model), 'import')
       const disk = diskFor(context.tenantId)
       const key = `${config.importDirectory}/${uuidv7()}.upload`
       const body = Readable.toWeb(
@@ -388,7 +410,9 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
     async inspect(jobId, context) {
       const job = await findJob(jobId, context)
       const definition = config.model(job.model)
-      const columns = columnsFor(definition.columns(), context.access)
+      const access = await withPolicy(context.access, job.model)
+      assertAllowed(access, 'import')
+      const columns = columnsFor(definition.columns(), access)
       const rows: string[][] = []
       for await (const row of readRows(storedSource(diskFor(context.tenantId), job.fileKey), {
         format: job.format,
@@ -417,9 +441,11 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
     async dryRun(jobId, run) {
       assertAllowed(run.access, 'import')
       const job = await findJob(jobId, run)
+      const access = await withPolicy(run.access, job.model)
+      assertAllowed(access, 'import')
       takeDryRun(run)
       const stored = await resolveOptions(job, run)
-      return runImport({ ...importWith(job, stored, run), mode: 'dry-run' })
+      return runImport({ ...importWith(job, stored, run, access), mode: 'dry-run' })
     },
 
     start: (jobId, run) => commit(jobId, run, true),
@@ -438,7 +464,9 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
           params: { option: 'name', reason: 'letters, digits, spaces, "-", "_" and "." only' },
         })
       const definition = config.model(model)
-      const importable = columnsFor(definition.columns(), context.access).importable
+      const access = await withPolicy(context.access, model)
+      assertAllowed(access, 'import')
+      const importable = columnsFor(definition.columns(), access).importable
       // Validate now: a saved mapping that names a hidden or unknown column would fail every import.
       for (const target of Object.values(mapping)) {
         if (target !== null && !importable.has(target))
@@ -451,15 +479,20 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
 
     async mappings(model, context) {
       config.model(model)
+      assertAllowed(await withPolicy(context.access, model), 'import')
       return scoped(context, () => jobs.listMappings(model))
     },
 
     async export(request) {
       const definition = config.model(request.model)
       let columns: string[]
+      let access: Access
       try {
         assertAllowed(request.access, 'export')
-        columns = exportColumns(definition, request.columns, request.access).map((c) => c.name)
+        // The grant is necessary, and the model's policy then narrows it (rows, fields, viewAny).
+        access = await withPolicy(request.access, request.model)
+        assertAllowed(access, 'export')
+        columns = exportColumns(definition, request.columns, access).map((c) => c.name)
       } catch (error) {
         // Refusals are audited too: they show someone trying to take data they may not.
         emitAudit(
@@ -480,10 +513,7 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
         throw error
       }
       const job = await scoped(request, () =>
-        jobs.createExport(
-          { model: request.model, format: request.format, columns },
-          request.access,
-        ),
+        jobs.createExport({ model: request.model, format: request.format, columns }, access),
       )
       const disk = diskFor(request.tenantId)
       const key = `${config.exportDirectory}/${job.id}.${request.format}`
@@ -491,7 +521,7 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
       try {
         const stream = exportRows({
           model: definition,
-          access: request.access,
+          access,
           format: request.format,
           columns,
           onFinish: (n) => {
@@ -538,6 +568,8 @@ export function createImportExport(options: ImportExportServiceOptions): ImportE
       const job = await scoped(context, () => jobs.findExport(exportId, context.access))
       if (job === undefined || job.status !== 'completed' || job.fileKey === null)
         throw new ImportExportError('job_not_found')
+      // The right to export is checked again: a revoked grant or policy stops old files too.
+      assertAllowed(await withPolicy(context.access, job.model), 'export')
       return {
         job,
         fileName: job.fileName ?? `${job.model}.${job.format}`,

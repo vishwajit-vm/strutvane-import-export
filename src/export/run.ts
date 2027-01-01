@@ -11,7 +11,9 @@
  *   is a way to learn the values) or written. Asking for one is "unknown column", the same answer
  *   as for a missing one. Default columns the actor may not read are simply left out.
  * - **Rows the caller may see**: the tenant scope (ORM + RLS) and, for an actor, the `view` and
- *   `export` filters (`wherePolicy`) apply to every page.
+ *   `export` filters (`wherePolicy`) apply to every page. The `view` filter includes the model
+ *   policy's `viewScope`, and the policy's `view(user, row)` re-checks each row before it is
+ *   written (`policy.ts`); an actor's access without the model's policy is refused.
  * - **Cells** go through the formula guard (`cells.ts`): no exported text can run as a formula.
  * - **Audit**: every export reports one event to `onAudit` (see `audit.ts`), refused ones too.
  *
@@ -26,6 +28,7 @@ import type { CsvDelimiter } from '../csv/parse.ts'
 import { csvLine, UTF8_BOM } from '../csv/write.ts'
 import { ImportExportError, isImportExportError } from '../errors.ts'
 import { type ColumnDescriptor, runtimeModel } from '../model/columns.ts'
+import { requirePolicy } from '../policy.ts'
 import type { FileFormat } from '../source.ts'
 import { XLSX_MAX_ROWS, xlsxStream } from '../xlsx/write.ts'
 
@@ -140,6 +143,8 @@ export function exportRows(options: ExportOptions): AsyncGenerator<Uint8Array, v
     )
   let columns: ColumnDescriptor[]
   try {
+    // The policy first: the grants alone carry no row rule (a global table shows every row).
+    requirePolicy(options.access, model.model)
     assertAllowed(options.access, 'export')
     columns = exportColumns(model, options.columns, options.access)
     // A filter is a way to learn a column's values: only columns the caller may export and read.
@@ -168,6 +173,8 @@ export function exportRows(options: ExportOptions): AsyncGenerator<Uint8Array, v
   const actor = accessActor(options.access)
   const view = options.access.kind === 'actor' ? options.access.filters.view : undefined
   const exporting = options.access.kind === 'actor' ? options.access.filters.export : undefined
+  const checks = options.access.kind === 'actor' ? options.access.policy : undefined
+  const viewRow = checks?.checkEachRow === true ? checks.view : undefined
   const scoped = <T>(work: () => Promise<T>): Promise<T> =>
     options.tenantId === undefined ? work() : runWithTenant(options.tenantId, work)
 
@@ -192,6 +199,9 @@ export function exportRows(options: ExportOptions): AsyncGenerator<Uint8Array, v
           return query.cursorPaginate(PAGE_SIZE, cursor)
         })
         for (const record of page.data) {
+          // The policy's own `view(user, row)`: a row it refuses is never written, even when its
+          // `viewScope` is missing or looser than `view`.
+          if (viewRow !== undefined && !(await viewRow(record))) continue
           written++
           if (written > limit)
             throw new ImportExportError('too_many_rows', { params: { max: limit } })

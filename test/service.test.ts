@@ -11,6 +11,7 @@ import { fromWebStream } from '../src/source.ts'
 import { readXlsx } from '../src/xlsx/read.ts'
 import { all, collect } from './helpers/bytes.ts'
 import { Contact, openDatabase, type TestDatabase } from './helpers/db.ts'
+import { OPEN_POLICIES } from './helpers/policies.ts'
 import { buildZip } from './helpers/xlsx.ts'
 
 let db: TestDatabase
@@ -44,7 +45,8 @@ function setup(limits = {}) {
     limits,
     models: { contacts: importable(Contact, { uniqueBy: ['email'], rules }) },
   })
-  return { disk, service: createImportExport({ config, storage }) }
+  // The grants are under test here: the model's class policy is open (policy.test.ts tests it).
+  return { disk, service: createImportExport({ config, storage, policies: OPEN_POLICIES }) }
 }
 
 const system = { access: systemAccess('cli') }

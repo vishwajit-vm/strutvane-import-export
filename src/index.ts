@@ -1,7 +1,7 @@
 /**
  * `@strutvane/import-export`: CSV and Excel (XLSX) imports and exports for Strutvane models, with a
- * dry run, per-row reports, resumable jobs, upserts, and the caller's permissions applied to rows,
- * fields and references.
+ * dry run, per-row reports, resumable jobs, upserts, and the caller's permissions and the model's
+ * own policy applied to rows, fields and references.
  *
  * @example
  * import { accessFromPermissions, createImportExport } from '@strutvane/import-export'
@@ -69,6 +69,8 @@ export {
 export { MIGRATION_NAME, migrationSource, TABLES } from './migration.ts'
 export type { ColumnDescriptor, ModelColumns, ModelLike } from './model/columns.ts'
 export { describeColumns } from './model/columns.ts'
+export type { ModelPolicies, PolicyChecks } from './policy.ts'
+export { withModelPolicy } from './policy.ts'
 export type {
   CallContext,
   ExportRequest,

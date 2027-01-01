@@ -65,6 +65,14 @@ export type ImportExportErrorCode =
   | 'import_export_forbidden'
   /** The caller started more dry runs this hour than `maxDryRunsPerHour` allows. */
   | 'too_many_dry_runs'
+  /**
+   * An actor's access reached an import or export without the model's policy applied (no
+   * `PolicyRegistry` to ask, or an access prepared for another model). A setup mistake: the
+   * service applies the policy itself; direct engine callers use `withModelPolicy()`.
+   */
+  | 'policy_required'
+  /** The model's policy answered something that isn't a valid rule (`viewScope`, `readableFields`). */
+  | 'invalid_policy'
 
 /** Default HTTP status per code (an instance may override it). */
 export const ERROR_STATUS: Readonly<Record<ImportExportErrorCode, number>> = Object.freeze({
@@ -91,6 +99,8 @@ export const ERROR_STATUS: Readonly<Record<ImportExportErrorCode, number>> = Obj
   file_changed: 409,
   import_export_forbidden: 403,
   too_many_dry_runs: 429,
+  policy_required: 500,
+  invalid_policy: 500,
 })
 
 /**
