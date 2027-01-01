@@ -1,6 +1,6 @@
 {
   "name": "@strutvane/import-export",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "CSV and Excel (XLSX) import and export for Strutvane models: column mapping, per-row validation, dry runs, resumable chunked imports in transactions, upserts, tenant- and policy-scoped writes, and streaming, formula-safe exports.",
   "keywords": [
     "strutvane",
