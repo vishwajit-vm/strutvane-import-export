@@ -9,7 +9,7 @@
 | Needs | `@strutvane/framework` 0.4, 0.5 or 0.6 (peer) |
 | Part of | [Strutvane](https://github.com/vishwajit-vm/strutvane), a TypeScript framework and package ecosystem for B2B apps, in the spirit of Laravel |
 | Docs | https://strutvane-docs.vercel.app/ |
-| License | MIT |
+| License | MIT © Vishwajit Mall |
 
 ## Install
 
@@ -109,3 +109,9 @@ Errors are `ImportExportError` with a stable lowercase `code` and catalog messag
 npm ci
 npm run ci   # Biome → tsc → Vitest with coverage → tsdown
 ```
+
+## Author
+
+Strutvane is created and maintained by **Vishwajit Mall** — [@vishwajitvm](https://github.com/vishwajitvm) · vishwajitmall50@gmail.com
+
+Trademarks: see [TRADEMARKS.md](TRADEMARKS.md).
