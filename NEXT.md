@@ -1,5 +1,27 @@
 # NEXT: import-export v2 (`v2/import-export`)
 
+## 2027-01-01: the installer (`feat/installer`, patch)
+
+- `src/installer.ts` (package.json `strutvane.installer`, export `./installer`, tsdown entry):
+  writes `config/import-export.ts` (kept when present) and
+  `database/migrations/2026_12_06_000000_create_import_export_tables.ts` (fixed name), with the
+  tenant column in a teams app. No provider, routes or `.env` keys (the package has none yet).
+  Uninstall changes nothing.
+- `src/install/tenancy.ts`: `--tenancy` / `--no-tenancy` win; else framework 0.6's
+  `readAppTenancy` when the installed framework exports it; else a local reader with the same
+  fail-closed rule (framework 0.4/0.5). Unclear file or a disagreeing migration: refuse before
+  writing. Drop the local reader when 0.6 is the floor (framework#151).
+- `migrationSource({ tenancy, column })`: the app's tenant column (validated identifier).
+- Tests: `test/installer.test.ts` (real devkit `runInstaller`/`checkIdempotent`, fresh app, JSON-
+  and plain-key tenancy files, refusals, idempotence, uninstall, sandbox replay) and
+  `test/install-tenancy.test.ts` (reader rules, fast-check, framework-reader hand-over).
+  Local run: 10 files, 250 tests, coverage 94.98 / 86.86 / 96.44 / 96.92. CI is the evidence (#175).
+- Why: the ecosystem nightly (hub `scripts/nightly/`) skips packages without
+  `strutvane.installer`, and `node strut add import-export` installed nothing.
+- Open *(unverified)*: `import_mappings` declares `unique(['model', 'name'])`; check whether the
+  framework adds the tenant column to that index in a teams app, else two teams can't use the
+  same mapping name (not changed here).
+
 ## 2026-12-13: framework 0.4 or 0.5 (`release/0.1.0`, PR #2)
 
 - Framework 0.5.0 is on npm `latest`, so the package now accepts both lines: peer and

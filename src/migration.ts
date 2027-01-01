@@ -37,14 +37,28 @@ export const TABLES: {
   mappings: 'import_mappings',
 })
 
+/** A tenant column name that is safe to write into the migration. */
+const TENANT_COLUMN = /^[a-z_][a-z0-9_]{0,62}$/
+
 /**
- * The migration file's source text.
+ * The migration file's source text. In a tenancy app every table gets the tenant column: the
+ * framework's default (`tenant_id`), or `column` when the app's `config/tenancy.ts` names another.
  *
  * @example
- * writeFileSync(path, migrationSource({ tenancy: false }))
+ * writeFileSync(path, migrationSource({ tenancy: true, column: 'team_id' }))
  */
-export function migrationSource(options: { readonly tenancy: boolean }): string {
-  const tenant = options.tenancy ? '\n      t.tenant()' : ''
+export function migrationSource(options: {
+  readonly tenancy: boolean
+  readonly column?: string
+}): string {
+  const column = options.column ?? 'tenant_id'
+  // The column ends up in generated code: only a plain lowercase identifier gets there.
+  if (!TENANT_COLUMN.test(column))
+    throw new TypeError(
+      `migrationSource: the tenant column must be a lowercase column name like "tenant_id", not ${JSON.stringify(column)}`,
+    )
+  const call = column === 'tenant_id' ? 't.tenant()' : `t.tenant('${column}')`
+  const tenant = options.tenancy ? `\n      ${call}` : ''
   return `import { migration } from '@strutvane/framework/schema'
 
 // Written by \`node strut install:import-export\` (@strutvane/import-export). The tables behind

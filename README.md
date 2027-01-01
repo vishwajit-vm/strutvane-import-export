@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Package | `@strutvane/import-export` |
-| Status | **0.1.0**: the library (service, engines, CSV/XLSX readers and writers). The installer (`node strut add import-export` only installs the package for now) and the `import`/`export` console commands are not built yet. |
+| Status | **0.1.x**: the library (service, engines, CSV/XLSX readers and writers) and its installer (`node strut add import-export`). The `import`/`export` console commands are not built yet. |
 | Needs | `@strutvane/framework` 0.4, 0.5 or 0.6 (peer) |
 | Part of | [Strutvane](https://github.com/vishwajit-vm/strutvane), a TypeScript framework and package ecosystem for B2B apps, in the spirit of Laravel |
 | Docs | https://strutvane-docs.vercel.app/ |
@@ -17,11 +17,28 @@
 node strut add import-export     # or: npm install @strutvane/import-export
 ```
 
-The package has no installer yet, so this only installs it; wire it up as in [Set up](#set-up). It has no runtime dependencies besides the framework. XLSX is read and written by the package's own code on `node:zlib`, so there is no ExcelJS or SheetJS in your tree.
+It has no runtime dependencies besides the framework. XLSX is read and written by the package's own code on `node:zlib`, so there is no ExcelJS or SheetJS in your tree.
+
+### What the installer does
+
+`node strut add import-export` (or `node strut install:import-export` once the package is installed) writes two files and changes nothing else:
+
+| File | What it is |
+|---|---|
+| `config/import-export.ts` | The models that may be imported and exported (none until you list them; [Set up](#set-up) step 1). An existing file is kept. |
+| `database/migrations/2026_12_06_000000_create_import_export_tables.ts` | The job tables (`imports`, `failed_import_rows`, `exports`, `import_mappings`), all internal: no API resource, screen or sidebar entry. |
+
+- **Teams.** In an app with teams every job table gets the tenant column, named as in `config/tenancy.ts`. The installer reads that file as text and never runs it. When it can't tell for sure (for example `enabled: env('TEAMS')`), it stops before writing anything and asks you to run it again with `--tenancy` or `--no-tenancy`. Either flag always wins over the file.
+- **Safe to run again.** A second run changes nothing: your config file is never overwritten, and the migration has a fixed name, so it is never written twice. If the existing migration disagrees with the tenancy setting, the installer stops and says how to fix it (roll it back first if it has already run).
+- **No service provider, routes or `.env` keys.** The package has none yet: you create the service yourself ([Set up](#set-up) step 3).
+- **Uninstall** (`node strut remove import-export`) keeps the config file, the migration and the tables: dropping data is a migration's job, never a side effect.
+- Wrote the migration yourself under another name before 0.1.1? Delete one of the two before `node strut migrate`, since both create the same tables.
+
+Then run `node strut migrate`.
 
 ## Set up
 
-1. **Register the models** that may be imported or exported:
+1. **Register the models** that may be imported or exported (the installer wrote this file with an empty list):
 
    ```ts
    // config/import-export.ts
@@ -37,7 +54,7 @@ The package has no installer yet, so this only installs it; wire it up as in [Se
 
    Other options: `disk`, `importDirectory` (default `imports`), `exportDirectory` (default `exports`), `chunkSize` (rows per transaction, default 500), `maxReportedErrors`, `maxDryRunsPerHour` (default 30 per actor) and `limits` (see below). Per model: `allowHidden`, `rules`, `resourceType`, `referenceTypes` and `limits`.
 
-2. **Create the job tables.** Until the installer exists, write a migration from `migrationSource({ tenancy })` (it adds `t.tenant()` when your app uses tenancy) into `database/migrations/`, then run `node strut migrate`.
+2. **Create the job tables:** `node strut migrate` (the installer wrote the migration). Without the installer, write one from `migrationSource({ tenancy, column })` into `database/migrations/` (it adds `t.tenant()`, or `t.tenant('<column>')`, when your app uses tenancy).
 
 3. **Create the service** with the app's storage manager:
 
@@ -82,7 +99,7 @@ Errors are `ImportExportError` with a stable lowercase `code` and catalog messag
 
 ## Limits today
 
-- No installer and no console commands yet: wire the service and migration yourself (above).
+- No console commands and no service provider yet: create the service yourself (above).
 - The dry-run cap is kept in process memory, so several app processes count separately.
 - No ZIP64: XLSX files are limited to 4 GiB.
 

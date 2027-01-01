@@ -29,6 +29,10 @@
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
     },
+    "./installer": {
+      "types": "./dist/installer.d.mts",
+      "default": "./dist/installer.mjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -45,7 +49,30 @@
     "provenance": true
   },
   "strutvane": {
-    "compat": "^0.4.0 || ^0.5.0 || ^0.6.0"
+    "id": "import-export",
+    "name": "Import and export",
+    "description": "CSV and Excel imports and exports for your models, with dry runs, per-row reports and resumable jobs.",
+    "category": "data",
+    "tags": [
+      "import",
+      "export",
+      "csv",
+      "xlsx"
+    ],
+    "compat": "^0.4.0 || ^0.5.0 || ^0.6.0",
+    "installer": "./dist/installer.mjs",
+    "installs": {
+      "config": [
+        "config/import-export.ts"
+      ],
+      "env": [],
+      "migrations": [
+        "create_import_export_tables"
+      ],
+      "routes": [],
+      "providers": []
+    },
+    "docs": "https://github.com/vishwajit-vm/strutvane-import-export#readme"
   },
   "scripts": {
     "lint": "biome check .",
