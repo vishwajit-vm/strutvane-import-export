@@ -24,10 +24,10 @@ import type {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   type Access,
-  accessFromPermissions,
   actorAccess,
   columnsFor,
   type FieldPermissions,
+  accessFromPermissions as grantsFromPermissions,
   mayRead,
   systemAccess,
 } from '../src/access.ts'
@@ -39,6 +39,17 @@ import { type ImportResult, runImport } from '../src/import/run.ts'
 import { createImportExport } from '../src/service.ts'
 import { all, collect, sourceOf } from './helpers/bytes.ts'
 import { Company, Contact, openDatabase, type TestDatabase } from './helpers/db.ts'
+import { OPEN_POLICIES, openFor } from './helpers/policies.ts'
+
+/**
+ * These suites test the grants, so the model's class policy is open (it narrows nothing here;
+ * `policy.test.ts` tests it): an access from the provider, with that open policy applied.
+ */
+async function accessFromPermissions(
+  ...args: Parameters<typeof grantsFromPermissions>
+): Promise<Access> {
+  return openFor(grantsFromPermissions(...args), Contact)
+}
 
 let db: TestDatabase
 beforeAll(async () => {
@@ -384,7 +395,10 @@ describe('reference checks use the referenced resource view filter', () => {
     const manual = await runImport({
       model: contacts(),
       source: sourceOf(csv()),
-      access: actorAccess(ACTOR, { import: true, update: true, export: true }),
+      access: await openFor(
+        actorAccess(ACTOR, { import: true, update: true, export: true }),
+        Contact,
+      ),
       mode: 'dry-run',
     })
     expect(issues(manual)).toEqual([
@@ -440,6 +454,7 @@ describe('the service: dry-run cap and export audit', () => {
       storage,
       onAudit: (event) => events.push(event),
       now: () => now,
+      policies: OPEN_POLICIES,
     })
     return {
       service,

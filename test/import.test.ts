@@ -11,6 +11,7 @@ import { isImportExportError } from '../src/errors.ts'
 import { type ImportOptions, type ImportResult, runImport } from '../src/import/run.ts'
 import { sourceOf } from './helpers/bytes.ts'
 import { Company, Contact, openDatabase, type TestDatabase } from './helpers/db.ts'
+import { openFor } from './helpers/policies.ts'
 
 let db: TestDatabase
 beforeAll(async () => {
@@ -25,13 +26,14 @@ beforeEach(async () => {
 const contacts = (options: ImportableOptions = {}) =>
   defineImportExport({ models: { contacts: importable(Contact, options) } }).model('contacts')
 
-const run = (csv: string, options: Partial<ImportOptions> = {}): Promise<ImportResult> =>
+/** An import; an actor's access gets an open model policy (these suites test the grants). */
+const run = async (csv: string, options: Partial<ImportOptions> = {}): Promise<ImportResult> =>
   runImport({
     model: contacts(),
     source: sourceOf(csv),
-    access: systemAccess(),
     mode: 'commit',
     ...options,
+    access: await openFor(options.access ?? systemAccess(), Contact),
   })
 
 const rows = async () =>

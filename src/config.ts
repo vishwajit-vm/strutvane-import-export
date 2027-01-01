@@ -50,6 +50,13 @@ export interface ImportableOptions {
    * of the model registered here for that table, else the table name.
    */
   readonly referenceTypes?: Readonly<Record<string, string>>
+  /**
+   * The model class of each table this model references that isn't registered here
+   * (`{ branches: Branch }`). An actor's reference checks then query that class and require its
+   * class policy's `view`, as for a registered model. Without either, a referenced table only
+   * gets the provider's `view` filter (see the README: references).
+   */
+  readonly referenceModels?: Readonly<Record<string, ModelLike>>
   /** Limits for this model's files (merged over the global ones). */
   readonly limits?: Partial<ImportLimits>
 }
@@ -103,6 +110,12 @@ export interface ResolvedModel {
   readonly limits: ImportLimits
   /** The permission prefix of a referenced table (see {@link ImportableOptions.referenceTypes}). */
   referenceType(table: string): string
+  /**
+   * The model class of a referenced table: from {@link ImportableOptions.referenceModels}, else
+   * the one registered here, else `undefined`. Its class policy then decides which referenced rows
+   * an actor may name on import.
+   */
+  referenceModel(table: string): ModelLike | undefined
   /** The classified columns (read from the schema on first use, then cached). */
   columns(): ModelColumns
 }
@@ -166,12 +179,21 @@ export function defineImportExport(config: ImportExportConfig): ResolvedConfig {
       if (entry.model.table === table) return entry.options.resourceType ?? key
     return undefined
   }
+  /** Table → the registered model class (the first one, as for the resource type). */
+  const registeredModel = (table: string): ModelLike | undefined =>
+    Object.values(config.models).find((entry) => entry.model.table === table)?.model
   for (const [key, entry] of Object.entries(config.models)) {
     if (!KEY.test(key)) throw option(`models.${key}`, 'keys are lowercase, like "contacts"')
     let columns: ModelColumns | undefined
     const resourceType = entry.options.resourceType ?? key
     if (!/^[a-z][a-zA-Z0-9_-]*$/.test(resourceType))
       throw option(`models.${key}.resourceType`, 'letters, digits, "-" and "_" only')
+    for (const [table, model] of Object.entries(entry.options.referenceModels ?? {}))
+      if (model.table !== table)
+        throw option(
+          `models.${key}.referenceModels.${table}`,
+          `the model's table is "${model.table}": key each model by its own table`,
+        )
     models.set(key, {
       key,
       model: entry.model,
@@ -185,6 +207,11 @@ export function defineImportExport(config: ImportExportConfig): ResolvedConfig {
           if (type !== undefined) return type
         }
         return registeredType(table) ?? table
+      },
+      referenceModel(table: string): ModelLike | undefined {
+        const given = entry.options.referenceModels
+        if (given !== undefined && Object.hasOwn(given, table)) return given[table]
+        return registeredModel(table)
       },
       columns() {
         columns ??= describeColumns(entry.model, {
